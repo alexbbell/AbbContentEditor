@@ -4,7 +4,6 @@ using AbbContentEditor.Data.UoW;
 using AbbContentEditor.Helpers;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Words;
-using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using NLog.Web.LayoutRenderers;
@@ -19,17 +18,15 @@ namespace AbbContentEditor.Controllers
     {
         private readonly IRepository<WordCollection> _wordColelctionRepository;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IMapper _mapper;
         private readonly ILogger<DemoContentController> _logger;
         private readonly AbbAppContext _context;
         private readonly UserManager<AbbAppUser> _userManager;
 
-        public DemoContentController(IRepository<WordCollection> wordColelctionRepository, IUnitOfWork unitOfWork, IMapper mapper,
+        public DemoContentController(IRepository<WordCollection> wordColelctionRepository, IUnitOfWork unitOfWork, 
             ILogger<DemoContentController> logger, AbbAppContext context, UserManager<AbbAppUser> usermanager)
         {
             _wordColelctionRepository = wordColelctionRepository;
             _unitOfWork = unitOfWork;
-            _mapper = mapper;
             _logger = logger;
             _context = context;
             _userManager = usermanager;

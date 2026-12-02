@@ -1,7 +1,6 @@
 ﻿using AbbContentEditor.Data.UoW;
 using AbbContentEditor.Helpers;
 using AbbContentEditor.Models;
-using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -27,20 +26,18 @@ namespace AbbContentEditor.Controllers
     [ApiController]
     public class BlogsController : ControllerBase
     {
-        private readonly IMapper _mapper;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IConfiguration _configuration;
         private string _mainUploadDir;
         private ILogger _logger;
         private ImageUtilities _imageUtilities;
 
-        public BlogsController(IUnitOfWork unitOfWork, IMapper mapper, IConfiguration configuration, 
+        public BlogsController(IUnitOfWork unitOfWork, IConfiguration configuration, 
             ILogger<BlogsController> logger, ImageUtilities imageUtilities)
             
         {
             _unitOfWork = unitOfWork;
             // _blogRepository = new Repository<Blog>(context);
-            _mapper = mapper;
             // _appContext = context;
             _mainUploadDir = configuration.GetSection("UploadFolder").Value;
             _logger = logger;
@@ -55,7 +52,7 @@ namespace AbbContentEditor.Controllers
 
             var total = await _unitOfWork.blogRepository.GetAll().CountAsync();
             var result = await _unitOfWork.blogRepository.GetPaginatedBlogsWithCategory(page, pageSize).ToListAsync();
-            var res = _mapper.Map<IEnumerable<Blog>, IEnumerable<BlogListItem>>(result);
+            var res = result.Select(b => b.ToListItem()).ToList();
 
             BlogListItemsResponse blogListItemsResponse = new BlogListItemsResponse();
             blogListItemsResponse.Total = total;
@@ -79,7 +76,7 @@ namespace AbbContentEditor.Controllers
                 return NotFound();
             }
             Console.WriteLine($"blog {blog.Title}");
-            return Ok(_mapper.Map<Blog, BlogListItemUser>(blog));
+            return Ok(blog.ToListItemUser());
         }
 
 

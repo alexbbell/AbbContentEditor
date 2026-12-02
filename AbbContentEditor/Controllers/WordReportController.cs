@@ -2,7 +2,6 @@
 using AbbContentEditor.Data.UoW;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Words;
-using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -18,16 +17,14 @@ namespace AbbContentEditor.Controllers
     {
         private readonly IRepository<WordCollection> _wordColelctionRepository;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IMapper _mapper;
         private readonly ILogger<WordReportController> _logger;
         private readonly UserManager<AbbAppUser> _userManager;
 
-        public WordReportController(IRepository<WordCollection> wordColelctionRepository, IUnitOfWork unitOfWork, IMapper mapper,
+        public WordReportController(IRepository<WordCollection> wordColelctionRepository, IUnitOfWork unitOfWork, 
             ILogger<WordReportController> logger, UserManager<AbbAppUser> userManager)
         {
             _wordColelctionRepository = wordColelctionRepository;
             _unitOfWork = unitOfWork;
-            _mapper = mapper;
             _logger = logger;
             _userManager = userManager;
         }
@@ -49,7 +46,7 @@ namespace AbbContentEditor.Controllers
                     .Find(q => q.Where(x => x.IdentityUserId == user.Id), 1, int.MaxValue)
                     .ToList();
                 // Find(x => x.Where(x => x.Author.Id == t)); ;
-                List<WordHistoryDto> results = _mapper.Map<List<WordHistoryDto>>(r);
+                List<WordHistoryDto> results = r.Select(h => h.ToDto()).ToList();
 
                 int correntResults = results.Count(x => x.Correct);
                 int total = results.Count();

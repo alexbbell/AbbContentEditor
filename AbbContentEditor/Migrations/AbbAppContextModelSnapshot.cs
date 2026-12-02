@@ -151,7 +151,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("BankOperations");
+                    b.ToTable("BankOperations", (string)null);
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Blog", b =>
@@ -194,7 +194,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.ToTable("Blogs");
+                    b.ToTable("Blogs", (string)null);
 
                     b.HasData(
                         new
@@ -224,7 +224,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Categories");
+                    b.ToTable("Categories", (string)null);
 
                     b.HasData(
                         new
@@ -262,7 +262,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Countdowns");
+                    b.ToTable("Countdowns", (string)null);
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.SiteRequest", b =>
@@ -298,7 +298,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SiteRequests");
+                    b.ToTable("SiteRequests", (string)null);
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Words.ExerciseSession", b =>
@@ -326,7 +326,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("IdentityUserId", "StartedAt");
 
-                    b.ToTable("ExerciseSessions");
+                    b.ToTable("ExerciseSessions", (string)null);
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Words.WordCollection", b =>
@@ -358,7 +358,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("AuthorId");
 
-                    b.ToTable("WordCollections");
+                    b.ToTable("WordCollections", (string)null);
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Words.WordHistory", b =>
@@ -401,7 +401,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("IdentityUserId");
 
-                    b.ToTable("WordHistories");
+                    b.ToTable("WordHistories", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

@@ -146,8 +146,6 @@ try
                 }));
     });
 
-    //builder.Services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
-    builder.Services.AddAutoMapper(typeof(Program).Assembly);
     //builder.Services.AddTransient<IConfiguration>( sp =>
     //{
     //    IConfigurationBuilder configurationBuilder = new ConfigurationBuilder();

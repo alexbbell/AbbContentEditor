@@ -3,7 +3,6 @@ using AbbContentEditor.Data;
 using AbbContentEditor.Helpers;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Account;
-using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +23,6 @@ namespace AbbContentEditor.Tests
         private readonly Mock<ILogger<AccountController>> _logger;
         private readonly Mock<ITokenManager> _tokenManager;
         private readonly Mock<AbbAppContext> _context;
-        private readonly Mock<IMapper> _mapper;
 
 
         public Tests()
@@ -47,7 +45,6 @@ namespace AbbContentEditor.Tests
             _jwtOptions = new Mock<IOptions<JWTSettings>>();
             _logger = new Mock<ILogger<AccountController>>();
             _tokenManager = new Mock<ITokenManager>();
-            _mapper = new Mock<IMapper>();
 
             // Create controller with all dependencies
             _controller = new AccountController(
@@ -57,7 +54,7 @@ namespace AbbContentEditor.Tests
                 _logger.Object,
                 _tokenManager.Object,
                 _context.Object,
-                _mapper.Object, null
+                null, null, null
             );
 
         }

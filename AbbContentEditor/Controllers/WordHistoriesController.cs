@@ -2,7 +2,6 @@
 using AbbContentEditor.Data.UoW;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Words;
-using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,17 +16,15 @@ namespace AbbContentEditor.Controllers
         //private readonly AbbAppContext _context;
         private readonly IRepository<WordHistory> _wordHistoryRepository;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IMapper _mapper;
         private readonly ILogger<WordHistoriesController> _logger;
         private readonly UserManager<AbbAppUser> _userManager;
 
         public WordHistoriesController(IRepository<WordHistory> wordHistoryRepository, 
-            IUnitOfWork unitOfWork, IMapper mapper, ILogger<WordHistoriesController> logger, 
+            IUnitOfWork unitOfWork, ILogger<WordHistoriesController> logger, 
             UserManager<AbbAppUser> userManager)
         {
             _wordHistoryRepository= wordHistoryRepository;
             _unitOfWork = unitOfWork;
-            _mapper= mapper;
             _logger = logger;
             _userManager = userManager;
     }
@@ -43,7 +40,7 @@ namespace AbbContentEditor.Controllers
             
             _logger.LogInformation($"User is {user.Id}");
             List<WordHistory> history = _wordHistoryRepository.Find(x => x.Where(x => x.IdentityUserId == user.Id)).ToList();
-            List<WordHistoryDto> historyDto = _mapper.Map<List<WordHistory> , List <WordHistoryDto>>(history);
+            List<WordHistoryDto> historyDto = history.Select(h => h.ToDto()).ToList();
             return Ok(historyDto);
             //return Ok(_wordHistoryRepository.Find());
         }
@@ -70,7 +67,7 @@ namespace AbbContentEditor.Controllers
             {
                 return BadRequest();
             }
-            var wh = _mapper.Map<WordHistoryDto, WordHistory>(wordHistoryDto);
+            var wh = wordHistoryDto.ToEntity();
             await _unitOfWork.wordHistoryRepository.UpdateAsync(wh);
 
 
@@ -107,7 +104,7 @@ namespace AbbContentEditor.Controllers
             if (user == null) return BadRequest();
 
 
-            var wh = _mapper.Map<WordHistoryDto, WordHistory>(wordHistory);
+            var wh = wordHistory.ToEntity();
             var userId = await _userManager.FindByNameAsync(User.Identity.Name);
 
             wh.IdentityUserId = userId.Id;

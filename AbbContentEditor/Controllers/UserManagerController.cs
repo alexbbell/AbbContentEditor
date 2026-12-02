@@ -4,7 +4,6 @@ using AbbContentEditor.Data.UoW;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Enums;
 using AbbContentEditor.Models.Words;
-using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -19,7 +18,6 @@ namespace AbbContentEditor.Controllers
         private readonly AbbAppContext _abbAppContext;
         private readonly IRepository<WordCollection> _wordColelctionRepository;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IMapper _mapper;
         private readonly ILogger<WordReportController> _logger;
         private readonly UserManager<AbbAppUser> _userManager;
         private readonly IUserStore<AbbAppUser> _userStore;
@@ -27,7 +25,7 @@ namespace AbbContentEditor.Controllers
 
 
 
-        public UserManagerController(IRepository<WordCollection> wordColelctionRepository, IUnitOfWork unitOfWork, IMapper mapper,
+        public UserManagerController(IRepository<WordCollection> wordColelctionRepository, IUnitOfWork unitOfWork, 
            ILogger<WordReportController> logger, UserManager<AbbAppUser> userManager, AbbAppContext abbAppContext,
             IUserStore<AbbAppUser> userStore 
             //IUserEmailStore<IdentityUser> emailStore
@@ -35,7 +33,6 @@ namespace AbbContentEditor.Controllers
         {
             _wordColelctionRepository = wordColelctionRepository;
             _unitOfWork = unitOfWork;
-            _mapper = mapper;
             _logger = logger;
             _userManager = userManager;
             _userStore = userStore;
@@ -50,7 +47,7 @@ namespace AbbContentEditor.Controllers
             var users = _userManager.Users.ToList();
             
 
-            var usersDto = _mapper.Map<List<AbbAppUser>, List<UserDto>>(users);
+            var usersDto = users.Select(u => u.ToDto()).ToList();
 
             return usersDto;
         }
@@ -156,7 +153,7 @@ namespace AbbContentEditor.Controllers
             // await _userManager.AddToRoleAsync(user, UserRoles.Admin.ToString());
             var roles = await _userManager.GetRolesAsync(user);
 
-                var rsult = _mapper.Map<UserDto>(user);
+                var rsult = user.ToDto();
             if (roles.FirstOrDefault(x => x.Equals(UserRoles.Admin.ToString())) != null)
             {
                 return Ok(rsult);

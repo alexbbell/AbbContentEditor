@@ -1,4 +1,5 @@
 ﻿using MailKit.Net.Smtp;
+using MailKit;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -52,7 +53,7 @@ namespace AbbContentEditor.Helpers
                 await client.AuthenticateAsync(_settings.Username, _settings.Password, cancellationToken);
             }
 
-            await client.SendAsync(message, cancellationToken);
+            await client.SendAsync(new SendRequest(message), cancellationToken);
             await client.DisconnectAsync(true, cancellationToken);
 
             _logger.LogInformation("Email '{Subject}' sent to {Email}", subject, recipientEmail);

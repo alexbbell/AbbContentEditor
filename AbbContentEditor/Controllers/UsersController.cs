@@ -2,7 +2,6 @@
 using AbbContentEditor.Helpers;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Enums;
-using AutoMapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -20,14 +19,13 @@ namespace AbbContentEditor.Controllers
         private readonly JWTSettings _options;
         private readonly ITokenManager _tokenManager;
         private readonly AbbAppContext _abbAppContext;
-        private readonly IMapper _mapper;
         private readonly AbbAppContext _context;
         private readonly IUserStore<AbbAppUser> _userStore;
 
         private readonly PasswordHasher<IdentityUser> _passwordHasher = new PasswordHasher<IdentityUser>();
         public UsersController(IOptions<JWTSettings> optAccess, UserManager<AbbAppUser> userManager,
                         SignInManager<AbbAppUser> signInManager, ILogger<AccountController> logger,
-                        ITokenManager tokenManager, AbbAppContext abbAppContext, IMapper mapper, 
+                        ITokenManager tokenManager, AbbAppContext abbAppContext, 
                         IUserStore<AbbAppUser> userStore, 
                         AbbAppContext context)
         {
@@ -37,7 +35,6 @@ namespace AbbContentEditor.Controllers
             _options = optAccess.Value;
             _tokenManager = tokenManager;
             _abbAppContext = abbAppContext;
-            _mapper = mapper;
             _abbAppContext = context;
             _userStore = userStore;
         }
@@ -48,7 +45,7 @@ namespace AbbContentEditor.Controllers
         {
 
             var users = _userManager.Users.ToList();
-            var usersDto = _mapper.Map<List<AbbAppUser>, List<UserDto>>(users);
+            var usersDto = users.Select(u => u.ToDto()).ToList();
             return usersDto;
         }
 

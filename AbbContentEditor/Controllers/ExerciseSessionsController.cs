@@ -1,7 +1,6 @@
 using AbbContentEditor.Data.UoW;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Words;
-using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -27,15 +26,13 @@ namespace AbbContentEditor.Controllers
     public class ExerciseSessionsController : ControllerBase
     {
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IMapper _mapper;
         private readonly ILogger<ExerciseSessionsController> _logger;
         private readonly UserManager<AbbAppUser> _userManager;
 
-        public ExerciseSessionsController(IUnitOfWork unitOfWork, IMapper mapper,
+        public ExerciseSessionsController(IUnitOfWork unitOfWork, 
             ILogger<ExerciseSessionsController> logger, UserManager<AbbAppUser> userManager)
         {
             _unitOfWork = unitOfWork;
-            _mapper = mapper;
             _logger = logger;
             _userManager = userManager;
         }
@@ -78,7 +75,7 @@ namespace AbbContentEditor.Controllers
             await _unitOfWork.exerciseSessionRepository.AddAsync(session);
             if (!await _unitOfWork.Commit()) return Problem("Could not start the exercise session.");
 
-            var dto = _mapper.Map<ExerciseSessionDto>(session);
+            var dto = session.ToDto();
             return CreatedAtAction(nameof(GetStats), new { id = session.Id }, dto);
         }
 
@@ -95,7 +92,7 @@ namespace AbbContentEditor.Controllers
 
             var session = await query.OrderByDescending(s => s.StartedAt).FirstOrDefaultAsync();
             if (session == null) return NoContent();
-            return Ok(_mapper.Map<ExerciseSessionDto>(session));
+            return Ok(session.ToDto());
         }
 
         // POST: api/ExerciseSessions/5/answers
@@ -123,7 +120,7 @@ namespace AbbContentEditor.Controllers
             await _unitOfWork.wordHistoryRepository.AddAsync(entry);
             if (!await _unitOfWork.Commit()) return Problem("Could not save the answer.");
 
-            return Created(string.Empty, _mapper.Map<ExerciseAnswerDto>(entry));
+            return Created(string.Empty, entry.ToAnswerDto());
         }
 
         // POST: api/ExerciseSessions/5/finish

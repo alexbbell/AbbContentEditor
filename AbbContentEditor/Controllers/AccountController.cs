@@ -4,7 +4,6 @@ using AbbContentEditor.Models;
 using AbbContentEditor.Models.Account;
 using AbbContentEditor.Models.Enums;
 using AbbContentEditor.Services;
-using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -30,7 +29,6 @@ namespace AbbContentEditor.Controllers
         private readonly JWTSettings _options;
         private readonly ITokenManager _tokenManager;
         private readonly AbbAppContext _abbAppContext;
-        private readonly IMapper _mapper;
         private readonly ITurnstileService _turnstileService;
         private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
@@ -42,7 +40,6 @@ namespace AbbContentEditor.Controllers
             ILogger<AccountController> logger,
             ITokenManager tokenManager,
             AbbAppContext abbAppContext,
-            IMapper mapper,
             ITurnstileService turnstileService,
             IEmailService emailService,
             IConfiguration configuration)
@@ -53,7 +50,6 @@ namespace AbbContentEditor.Controllers
             _options = optAccess.Value;
             _tokenManager = tokenManager;
             _abbAppContext = abbAppContext;
-            _mapper = mapper;
             _turnstileService = turnstileService;
             _emailService = emailService;
             _configuration = configuration;
