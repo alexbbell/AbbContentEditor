@@ -16,19 +16,19 @@ namespace AbbContentEditor.Models
     public class UserDto
     {
         public Guid Id { get; set; }
-        public string Name { get; set; }
-        public string UserName { get; set; }
-        public string Email { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
         public bool TwoFactorEnabled { get; set; }
     }
 
 
     public class CreateUserModel : UserDto
     {
-        public Guid? Id { get; set; }
+        public new Guid? Id { get; set; }
         
-        public string Password { get; set; }
-        public string ConfirmPassword { get; set; }
+        public string Password { get; set; } = string.Empty;
+        public string ConfirmPassword { get; set; } = string.Empty;
         public string? ErrorText { get; set; }
         public CreateUserModel()
         {
@@ -37,9 +37,9 @@ namespace AbbContentEditor.Models
     }
     public class UpdateUserModel : UserDto
     {
-        public Guid? Id { get; set; }
+        public new Guid? Id { get; set; }
 
-        public string UserName { get; set; }
+        public new string UserName { get; set; } = string.Empty;
 
     }
 

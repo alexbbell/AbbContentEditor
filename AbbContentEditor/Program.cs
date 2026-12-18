@@ -39,7 +39,7 @@ try
     builder.Logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace);
     builder.Host.UseNLog();
 
-    string  connStr = builder.Configuration.GetConnectionString("PGSQLConnectionString");
+    string? connStr = builder.Configuration.GetConnectionString("PGSQLConnectionString");
     //string connStr = builder.Configuration.GetConnectionString("SQLiteConnectionString"); 
     //// options.UseSqlite(connStr);
 
@@ -96,7 +96,8 @@ try
 
 
     builder.Services.Configure<JWTSettings>(builder.Configuration.GetSection("JWTSettings"));
-    var secretKey = builder.Configuration.GetSection("JWTSettings:SecretKey").Value;
+    var secretKey = builder.Configuration.GetSection("JWTSettings:SecretKey").Value
+        ?? throw new InvalidOperationException("JWTSettings:SecretKey is not configured");
     var issuer = builder.Configuration.GetSection("JWTSettings:Issuer").Value;
     var audience = builder.Configuration.GetSection("JWTSettings:Audience").Value;
     var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));

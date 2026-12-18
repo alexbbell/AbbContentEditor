@@ -12,7 +12,7 @@ namespace AbbContentEditor.Helpers
         public ImageUtilities(IConfiguration configuration, ILogger<ImageUtilities> logger)
         {
             _configuration = configuration;
-            _mainUploadDir = configuration.GetSection("UploadFolder").Value;
+            _mainUploadDir = configuration.GetSection("UploadFolder").Value ?? string.Empty;
             _logger = logger;
         }
 
@@ -22,7 +22,7 @@ namespace AbbContentEditor.Helpers
         /// <remarks>This method Moves the files from the temporary folder to a directory with ID name</remarks>
         /// <param name="MoveFilesRequest">TODO</param>  
         /// <returns> List<OperationResult></returns> 
-        public List<OperationResult> MoveFiles(MoveFilesRequest request)
+        public List<OperationResult>? MoveFiles(MoveFilesRequest request)
         {
             string _sourceImageDirectory = Path.Combine(_mainUploadDir, "UploadedImagesTMP");
             string _destImageDirectory = Path.Combine(_mainUploadDir, "uploads", request.PostId.ToString());

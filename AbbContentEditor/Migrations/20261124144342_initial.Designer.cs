@@ -14,7 +14,7 @@ namespace AbbContentEditor.Migrations
 {
     [DbContext(typeof(AbbAppContext))]
     [Migration("20261124144342_initial")]
-    partial class initial
+    partial class Initial
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

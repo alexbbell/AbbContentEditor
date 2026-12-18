@@ -2,8 +2,8 @@
 {
     public class OperationResult
     {
-        public string Title { get; set; }
-        public string Result { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Result { get; set; } = string.Empty;
 
     }
 

@@ -86,7 +86,7 @@ namespace AbbContentEditor.Controllers
         public async Task<ActionResult<string>> UpdateUser([FromBody] UpdateUserModel userModel)
         {
             
-            var user = await _userManager.FindByIdAsync(userModel.Id.ToString());
+            var user = await _userManager.FindByIdAsync(userModel.Id?.ToString() ?? string.Empty);
             if (user == null)
             {
                 return NotFound("User not found");
@@ -112,7 +112,7 @@ namespace AbbContentEditor.Controllers
         public async Task<ActionResult<string>> UpdateUserPassword([FromBody] CreateUserModel userModel)
         {
 
-            var user = await _userManager.FindByIdAsync(userModel.Id.ToString());
+            var user = await _userManager.FindByIdAsync(userModel.Id?.ToString() ?? string.Empty);
             if (user == null)
             {
                 return NotFound("User not found");
@@ -149,7 +149,8 @@ namespace AbbContentEditor.Controllers
         {
             
             //var user = HttpContext.User;
-            var user = ( userId != null ) ? await _userManager.FindByIdAsync(userId) : await _userManager.FindByIdAsync(userId);
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null) return NotFound("User not found");
             // await _userManager.AddToRoleAsync(user, UserRoles.Admin.ToString());
             var roles = await _userManager.GetRolesAsync(user);
 

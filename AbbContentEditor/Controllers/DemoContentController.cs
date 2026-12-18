@@ -69,7 +69,7 @@ namespace AbbContentEditor.Controllers
             string filePath = @"./StaticFiles/demoCollection.json";
             // Read the JSON file
             string jsonContent = System.IO.File.ReadAllText(filePath);
-            List<Word> words = JsonSerializer.Deserialize<List<Word>>(jsonContent);
+            List<Word> words = JsonSerializer.Deserialize<List<Word>>(jsonContent) ?? [];
 
             //var userId = _context.Users.FirstOrDefault(x => x.NormalizedUserName == "ALEXEY@BELIAEFF.RU");
             var userId = await _userManager.FindByEmailAsync("alexey@beliaeff.ru");

@@ -9,7 +9,7 @@ namespace AbbContentEditor.Controllers
     [ApiController]
     public class LangController : ControllerBase
     {
-        private string _fileContent {get; set; }
+        private string _fileContent { get; set; } = string.Empty;
         private IConfiguration _configuration { get; set; }
         private readonly ILogger<LangController> _logger;
         private readonly AbbFileRepository _fileRepository;
@@ -33,7 +33,7 @@ namespace AbbContentEditor.Controllers
 
             try
             {
-                sc = JsonConvert.DeserializeObject< SiteContent>(_fileContent);
+                sc = JsonConvert.DeserializeObject<SiteContent>(_fileContent) ?? new SiteContent();
             }
             catch (Exception ex)
             {

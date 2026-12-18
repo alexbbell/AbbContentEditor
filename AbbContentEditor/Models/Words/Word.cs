@@ -5,8 +5,8 @@ namespace AbbContentEditor.Models.Words
     public class Word
     {
         public Guid Id {  get; set; }    
-        public string Translate1 { get; set; }
-        public string Translate2 { get; set; }
+        public string Translate1 { get; set; } = string.Empty;
+        public string Translate2 { get; set; } = string.Empty;
         public string? Translate3 { get; set; }
     }
 
@@ -14,7 +14,7 @@ namespace AbbContentEditor.Models.Words
     public class WordCollectionBase : BaseClass
     {
         private string? WordsCollectionString { get; set; }
-        public AbbAppUser Author { get; set; }
+        public AbbAppUser Author { get; set; } = null!;
     }
 
     public class WordCollection : WordCollectionBase
@@ -26,13 +26,13 @@ namespace AbbContentEditor.Models.Words
         }
         private string? WordsCollectionString { get; set; }
         // public JsonDocument WordsCollection { get; set; }
-        public AbbAppUser Author { get; set; }
+        public new AbbAppUser Author { get; set; } = null!;
     }
 
     public class CreateWordCollectionDto
     {
-        public string Title { get; set; }
-        public List<Word> Words { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public List<Word> Words { get; set; } = [];
     }
 
 }

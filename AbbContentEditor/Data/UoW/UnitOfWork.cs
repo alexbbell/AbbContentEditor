@@ -7,7 +7,6 @@ namespace AbbContentEditor.Data.UoW
     public class UnitOfWork :  IUnitOfWork 
     {
         private readonly AbbAppContext _context;
-        private AbbAppContext mockContext;
 
         public BlogRepository blogRepository { get; set; }
         public Repository<Category> categoryRepository {  get; set; }
@@ -29,11 +28,6 @@ namespace AbbContentEditor.Data.UoW
             wordCollectionRepository = new Repository<WordCollection>(_context);
             siteRequestsRepository = new Repository<SiteRequest>(_context);
             _logger = logger;
-        }
-
-        public UnitOfWork(AbbAppContext mockContext)
-        {
-            this.mockContext = mockContext;
         }
 
         public Repository<Blog> BlogRepository

@@ -85,10 +85,10 @@ namespace AbbContentEditor.Controllers
             {
                 User = new UserDto()
                 {
-                    Email= user.Email,
+                    Email = user.Email ?? string.Empty,
                     Id = new Guid(user.Id)
                 },
-                AccessToken = _tokenManager.GenerateAccessToken(user.UserName, roles),
+                AccessToken = _tokenManager.GenerateAccessToken(user.UserName ?? string.Empty, roles),
                 RefreshToken = _tokenManager.GenerateRefreshToken()
             });
         }

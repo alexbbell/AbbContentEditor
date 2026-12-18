@@ -35,9 +35,9 @@ namespace AbbContentEditor.Controllers
         public async Task<ActionResult<IEnumerable<WordHistoryDto>>> GetWordHistories()
         {
 
-            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
             //var user = await _userManager.FindByEmailAsync(email.ToLower());
-            
+            if (user == null) return BadRequest();
             _logger.LogInformation($"User is {user.Id}");
             List<WordHistory> history = _wordHistoryRepository.Find(x => x.Where(x => x.IdentityUserId == user.Id)).ToList();
             List<WordHistoryDto> historyDto = history.Select(h => h.ToDto()).ToList();
@@ -100,14 +100,12 @@ namespace AbbContentEditor.Controllers
         public async Task<ActionResult<WordHistoryDto>> PostWordHistory(WordHistoryDto wordHistory)
         {
             if (wordHistory == null) return BadRequest();
-            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
             if (user == null) return BadRequest();
 
 
             var wh = wordHistory.ToEntity();
-            var userId = await _userManager.FindByNameAsync(User.Identity.Name);
-
-            wh.IdentityUserId = userId.Id;
+            wh.IdentityUserId = user.Id;
 
             await _unitOfWork.wordHistoryRepository.AddAsync(wh);
             if (await _unitOfWork.Commit()) return Ok(wh);
@@ -122,7 +120,7 @@ namespace AbbContentEditor.Controllers
         {
             //var items = _wordHistoryRepository.Find(x => x.Where(x => x.IdentityUserId == userId));
 
-            var user = await _userManager.FindByNameAsync(userName: User.Identity.Name);
+            var user = await _userManager.FindByNameAsync(userName: User.Identity?.Name ?? string.Empty);
             if (user == null) return BadRequest();
             int deletedCount = await _unitOfWork.wordHistoryRepository.DeleteAsync(x => x.Where(x => x.IdentityUserId == user.Id));
             try

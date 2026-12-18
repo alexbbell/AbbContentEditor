@@ -37,7 +37,7 @@ namespace AbbContentEditor.Controllers
 
         // GET api/<BankOperationsController>/5
         [HttpGet("{id}")]
-        public Task<BankOperation> GetBankOperation(int id)
+        public Task<BankOperation?> GetBankOperation(int id)
         {
             var res = _repository.GetByIdAsync(id);
             return res;
@@ -50,7 +50,7 @@ namespace AbbContentEditor.Controllers
             try
             {
                 
-                _unitOfWork.bankOperationRepository.AddAsync(bankOperation);
+                await _unitOfWork.bankOperationRepository.AddAsync(bankOperation);
                 await _unitOfWork.Commit();
                 _logger.LogInformation($"Bank operation is added.");
                 //return CreatedAtAction("GetBlog", new { id = blog.Id }, blog);
@@ -75,8 +75,8 @@ namespace AbbContentEditor.Controllers
             }
             try
             {
-                _unitOfWork.bankOperationRepository.UpdateAsync(bankOperation);
-                _unitOfWork.Commit();
+                await _unitOfWork.bankOperationRepository.UpdateAsync(bankOperation);
+                await _unitOfWork.Commit();
 
                 return Ok();
             }

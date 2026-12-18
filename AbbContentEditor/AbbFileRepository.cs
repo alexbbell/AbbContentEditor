@@ -5,11 +5,11 @@ namespace AbbContentEditor
 {
     public class AbbFileRepository
     {
-        public string fileContent { get; set; }
+        public string fileContent { get; set; } = string.Empty;
         private readonly IConfiguration _configuration;
         private readonly ILogger<AbbFileRepository> _logger;
-        private string _workDir { get; set; } 
-        private string _workFile { get; set; } 
+        private string _workDir { get; set; }
+        private string _workFile { get; set; } = string.Empty;
 
         public AbbFileRepository(IConfiguration configuration, ILogger<AbbFileRepository> logger)
         {

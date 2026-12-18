@@ -86,7 +86,7 @@ namespace AbbContentEditor.Controllers
                 SiteRequest sr = new SiteRequest()
                 {
                     Email = request.Email,
-                    Question = request.Question,
+                    Question = request.Question ?? string.Empty,
                     Subject = request.Subject,
                     Status = "New",
                     TheName = request.TheName,
@@ -117,7 +117,7 @@ namespace AbbContentEditor.Controllers
             try
             {
                 item.Email = request.Email;
-                item.Question = request.Question;
+                item.Question = request.Question ?? string.Empty;
                 item.Subject = request.Subject;
                 item.Subject = request.Subject;
                 item.TheName = request.TheName;

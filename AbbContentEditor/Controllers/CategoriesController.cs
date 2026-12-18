@@ -30,7 +30,7 @@ namespace AbbContentEditor.Controllers
 
         // GET api/<CategoriesController>/5
         [HttpGet("{id}")]
-        public Task<Category> GetCategory(int id)
+        public Task<Category?> GetCategory(int id)
         {
             var res = _categoryRepository.GetByIdAsync(id);
             return res;
@@ -42,7 +42,7 @@ namespace AbbContentEditor.Controllers
         {
             //throw new NotImplementedException();
 
-            _unitOfWork.categoryRepository.AddAsync(category);
+            await _unitOfWork.categoryRepository.AddAsync(category);
             if (await _unitOfWork.Commit()) return CreatedAtAction("GetCategory", new { id = category.Id }, category);
             
             return BadRequest();
@@ -59,7 +59,7 @@ namespace AbbContentEditor.Controllers
             if (item == null) return BadRequest();
 
             item.Name = category.Name;
-            _unitOfWork.categoryRepository.UpdateAsync(item);
+            await _unitOfWork.categoryRepository.UpdateAsync(item);
             if (await _unitOfWork.Commit()) return Ok(item);
             return BadRequest();
         }

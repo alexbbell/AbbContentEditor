@@ -46,11 +46,13 @@ namespace AbbContentEditor.Helpers
             message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
             using var client = new SmtpClient();
+            _logger.LogInformation("Connecting to SMTP server {FromEmail} {Host}:{Port} with security {Security}", _settings.FromEmail, _settings.Host, _settings.Port, _settings.Security);
+            
             await client.ConnectAsync(_settings.Host, _settings.Port, _settings.Security, cancellationToken);
 
             if (!string.IsNullOrEmpty(_settings.Username))
             {
-                await client.AuthenticateAsync(_settings.Username, _settings.Password, cancellationToken);
+                await client.AuthenticateAsync(_settings.Username, _settings.Password ?? string.Empty, cancellationToken);
             }
 
             await client.SendAsync(new SendRequest(message), cancellationToken);

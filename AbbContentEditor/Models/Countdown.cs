@@ -12,7 +12,7 @@ namespace AbbContentEditor.Models
     {
         [Key]
         public Guid Id { get; set; }
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
         public DateTime EndTime { get; set; }
         public DateTime CreatedAt { get; set; }
 
@@ -20,6 +20,6 @@ namespace AbbContentEditor.Models
     public class CountDownRequest
     {
         public string? UserName { get; set; }
-        public string Action { get; set; }
+        public string Action { get; set; } = string.Empty;
     }
 }

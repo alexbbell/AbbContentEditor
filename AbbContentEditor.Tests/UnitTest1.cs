@@ -34,13 +34,13 @@ namespace AbbContentEditor.Tests
             _context = new Mock<AbbAppContext>(options);
 
             var userStore = new Mock<IUserStore<AbbAppUser>>();
-            _userManager = new Mock<UserManager<AbbAppUser>>(userStore.Object, null, null, null, null, null, null, null, null);
+            _userManager = new Mock<UserManager<AbbAppUser>>(userStore.Object, null!, null!, null!, null!, null!, null!, null!, null!);
 
             _signInManager = new Mock<SignInManager<AbbAppUser>>(
                 _userManager.Object,
                 new Mock<IHttpContextAccessor>().Object,
                 new Mock<IUserClaimsPrincipalFactory<AbbAppUser>>().Object,
-                null, null, null, null);
+                null!, null!, null!, null!);
 
             _jwtOptions = new Mock<IOptions<JWTSettings>>();
             _logger = new Mock<ILogger<AccountController>>();
@@ -54,7 +54,7 @@ namespace AbbContentEditor.Tests
                 _logger.Object,
                 _tokenManager.Object,
                 _context.Object,
-                null, null, null
+                null!, null!, null!
             );
 
         }
@@ -96,10 +96,10 @@ namespace AbbContentEditor.Tests
 
             // Assert
             Assert.That(result, Is.InstanceOf<OkObjectResult>());
-            var okResult = result as OkObjectResult;
+            var okResult = (OkObjectResult)result;
 
             Assert.That(okResult.Value, Is.TypeOf<AuthenticationResponse>());
-            var response = okResult.Value as AuthenticationResponse;
+            var response = (AuthenticationResponse)okResult.Value!;
 
             Assert.That(response.AccessToken, Is.EqualTo("access_token"));
             Assert.That(response.RefreshToken, Is.EqualTo("refresh_token"));

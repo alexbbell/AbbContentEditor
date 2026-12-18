@@ -34,9 +34,9 @@ namespace AbbContentEditor.Controllers
         [Authorize]
         public async Task<IActionResult> Index()
         {
-            var user = await _userManager.FindByNameAsync(User.Identity.Name);
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
             if (user == null) return BadRequest();
-            var userId = user?.Id;
+            var userId = user.Id;
             System.Diagnostics.Debug.WriteLine($"User ID is: '{userId}'");
             
             try
@@ -63,7 +63,7 @@ namespace AbbContentEditor.Controllers
                     Attempts = total,
                     CorrectAnswers = correntResults,
                     TheTime = Math.Round(dateDiff, 2),
-                    User = user.UserName
+                    User = user.UserName ?? string.Empty
                 };
                 string strResult = JsonConvert.SerializeObject(results,Formatting.Indented  );
                 string decodedText = Regex.Unescape(strResult);

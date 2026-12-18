@@ -5,12 +5,12 @@ namespace AbbContentEditor.Models.Words
     public class WordHistory
     {
         public int Id { get; set; }
-        public string Word { get; set; }
+        public string Word { get; set; } = string.Empty;
         public bool Correct { get; set; }
         [JsonIgnore]
         public AbbAppUser? IdentityUser { get; set; }
         [JsonIgnore]
-        public string IdentityUserId { get; set; }
+        public string IdentityUserId { get; set; } = string.Empty;
 
         public DateTime AnswerTime { get; set; }
 

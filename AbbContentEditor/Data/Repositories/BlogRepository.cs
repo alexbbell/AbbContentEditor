@@ -21,9 +21,9 @@ namespace AbbContentEditor.Data.Repositories
                 .Take(pageSize);
         }
 
-        public Blog GetBlogListItem(int id)
+        public Blog? GetBlogListItem(int id)
         {
-            Blog res = _dbSet.Include(s => s.Category).FirstOrDefault(x => x.Id == id);
+            Blog? res = _dbSet.Include(s => s.Category).FirstOrDefault(x => x.Id == id);
             return res;
         }
     }

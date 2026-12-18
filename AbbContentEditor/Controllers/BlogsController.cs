@@ -10,14 +10,14 @@ namespace AbbContentEditor.Controllers
 {
     public class MoveFilesRequest
     {
-        public string[] Files { get; set; }
+        public string[] Files { get; set; } = [];
         public int PostId { get; set; }
     }
 
 
     public class MoveFileRequest
     {
-        public string File { get; set; }
+        public string File { get; set; } = string.Empty;
         public int PostId { get; set; }
     }
     
@@ -27,7 +27,6 @@ namespace AbbContentEditor.Controllers
     public class BlogsController : ControllerBase
     {
         private readonly IUnitOfWork _unitOfWork;
-        private readonly IConfiguration _configuration;
         private string _mainUploadDir;
         private ILogger _logger;
         private ImageUtilities _imageUtilities;
@@ -39,7 +38,7 @@ namespace AbbContentEditor.Controllers
             _unitOfWork = unitOfWork;
             // _blogRepository = new Repository<Blog>(context);
             // _appContext = context;
-            _mainUploadDir = configuration.GetSection("UploadFolder").Value;
+            _mainUploadDir = configuration.GetSection("UploadFolder").Value ?? string.Empty;
             _logger = logger;
             _imageUtilities = imageUtilities;
         }
@@ -90,7 +89,7 @@ namespace AbbContentEditor.Controllers
             try
             {
                 blog.UpdDate = DateTime.UtcNow;
-                _unitOfWork.blogRepository.AddAsync(blog);
+                await _unitOfWork.blogRepository.AddAsync(blog);
                 await _unitOfWork.Commit();
                 _logger.LogInformation($"Post is added.");
                 //return CreatedAtAction("GetBlog", new { id = blog.Id }, blog);
@@ -118,8 +117,8 @@ namespace AbbContentEditor.Controllers
             try
             {
                 blog.UpdDate = DateTime.UtcNow;
-                _unitOfWork.blogRepository.UpdateAsync(blog);
-                _unitOfWork.Commit();
+                await _unitOfWork.blogRepository.UpdateAsync(blog);
+                await _unitOfWork.Commit();
 
                 return Ok();
             }
@@ -203,7 +202,7 @@ namespace AbbContentEditor.Controllers
             {
                 return BadRequest("No file uploaded.");
             }
-            List<OperationResult>  images = _imageUtilities.MoveFiles(request);
+            List<OperationResult>? images = _imageUtilities.MoveFiles(request);
 
             if (images == null || images.Count == 0) return BadRequest($"Error on Moving photos");
 

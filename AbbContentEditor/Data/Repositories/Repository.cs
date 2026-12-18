@@ -30,7 +30,7 @@ namespace AbbContentEditor.Data.Repositories
                 .Take(pageSize); // Take only the number of records for the current page
         }
         // Find with filtering
-        public IQueryable<T> Find(Func<IQueryable<T>, IQueryable<T>> filter = null, int pageNumber = 1, int pageSize = 10)
+        public IQueryable<T> Find(Func<IQueryable<T>, IQueryable<T>>? filter = null, int pageNumber = 1, int pageSize = 10)
         {
             IQueryable<T> query = _dbSet;
 
@@ -48,9 +48,9 @@ namespace AbbContentEditor.Data.Repositories
 
 
         public PagedItemResult<T> FetchItems<TKey>(
-            Func<IQueryable<T>, 
-            IQueryable<T>> filter = null,
-             Expression<Func<T, TKey>> orderBy = null,
+            Func<IQueryable<T>,
+            IQueryable<T>>? filter = null,
+             Expression<Func<T, TKey>>? orderBy = null,
             bool descending = false,
             int pageNumber = 1, int pageSize = 10)
         {
@@ -79,7 +79,7 @@ namespace AbbContentEditor.Data.Repositories
 
         }
         // Get a single entity by its primary key (assuming the key is int)
-        public async Task<T> GetByIdAsync(int id)
+        public async Task<T?> GetByIdAsync(int id)
         {
             return await _dbSet.FindAsync(id);
         }
@@ -111,7 +111,7 @@ namespace AbbContentEditor.Data.Repositories
         }
 
         //Delete entities by Clause
-        public async Task<int> DeleteAsync(Func<IQueryable<T>, IQueryable<T>> filter = null)
+        public async Task<int> DeleteAsync(Func<IQueryable<T>, IQueryable<T>>? filter = null)
         {
             if (filter == null)
                 throw new ArgumentNullException(nameof(filter), "Filter cannot be null");

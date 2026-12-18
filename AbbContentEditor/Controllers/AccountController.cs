@@ -346,7 +346,7 @@ namespace AbbContentEditor.Controllers
                     {
                         User = new UserDto()
                         {
-                            Email = user.Email,
+                            Email = user.Email ?? string.Empty,
                             Id = new Guid(user.Id)
                         },
                         AccessToken = accessToken,
@@ -373,8 +373,10 @@ namespace AbbContentEditor.Controllers
             if (tokenApiModel is null)
                 return BadRequest("Invalid client request");
 
-            string accessToken = tokenApiModel.AccessToken;
-            string refreshToken = tokenApiModel.RefreshToken;
+            string? accessToken = tokenApiModel.AccessToken;
+            string? refreshToken = tokenApiModel.RefreshToken;
+            if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(refreshToken))
+                return BadRequest("Invalid client request");
 
             var principal = _tokenManager.GetPrincipalFromExpiredToken(accessToken);
             var user = await _userManager.GetUserAsync(principal);
@@ -386,7 +388,7 @@ namespace AbbContentEditor.Controllers
             var handler = new JwtSecurityTokenHandler();
             var jwtSecurityToken = handler.ReadJwtToken(accessToken);
 
-            var newAccessToken = _tokenManager.GenerateAccessToken(user.Email, roles);
+            var newAccessToken = _tokenManager.GenerateAccessToken(user.Email ?? string.Empty, roles);
             var newRefreshToken = _tokenManager.GenerateRefreshToken();
 
             // Upsert: one refresh token row per user (PK = UserId + LoginProvider + Name)

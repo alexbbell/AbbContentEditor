@@ -9,19 +9,19 @@ namespace AbbContentEditor.Data.Repositories
         IQueryable<T> GetAll(int pageNumber, int pageSize);
 
         IQueryable<T> Find(
-                  Func<IQueryable<T>, IQueryable<T>> filter = null,
+                  Func<IQueryable<T>, IQueryable<T>>? filter = null,
                   int pageNumber = 1,
                   int pageSize = 10);
 
-        PagedItemResult<T> FetchItems<TKey>(Func<IQueryable<T>, IQueryable<T>> filter = null,
-              Expression<Func<T, TKey>> orderBy = null,
+        PagedItemResult<T> FetchItems<TKey>(Func<IQueryable<T>, IQueryable<T>>? filter = null,
+              Expression<Func<T, TKey>>? orderBy = null,
             bool descending = false,
                   int pageNumber = 1,
                   int pageSize = 10);
-        Task<T> GetByIdAsync(int id);
+        Task<T?> GetByIdAsync(int id);
         Task AddAsync(T entity);
         Task UpdateAsync(T entity);
         Task DeleteAsync(T entity);
-        Task<int> DeleteAsync(Func<IQueryable<T>, IQueryable<T>> filter = null);
+        Task<int> DeleteAsync(Func<IQueryable<T>, IQueryable<T>>? filter = null);
     }
 }

@@ -38,7 +38,7 @@ namespace AbbContentEditor.Controllers
         [HttpGet("{username}")]
         public async Task<ActionResult<DateTime>> GetCountdown( string username)
         {
-            var user = _context.Users.FirstOrDefault(u => u.UserName.Equals(username));
+            var user = _context.Users.FirstOrDefault(u => u.UserName == username);
             
             if (user == null)
             {
@@ -48,10 +48,11 @@ namespace AbbContentEditor.Controllers
             try
             {
                 var existedCountdown = _context.Countdowns.FirstOrDefault(x => x.Id == new Guid(user.Id));
+                if (existedCountdown == null) return DateTime.MinValue;
                 DateTime result = existedCountdown.EndTime.ToLocalTime();
                 return result;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return DateTime.MinValue;
 
@@ -121,7 +122,7 @@ namespace AbbContentEditor.Controllers
             var existedCountdown = await _context.Countdowns.FirstOrDefaultAsync(x => x.Id.ToString() == user.Id);
             if (existedCountdown == null)
             {
-                existedCountdown = new Countdown { Id = new Guid(user.Id), Name = user.UserName, CreatedAt = DateTime.UtcNow, 
+                existedCountdown = new Countdown { Id = new Guid(user.Id), Name = user.UserName ?? string.Empty, CreatedAt = DateTime.UtcNow, 
                     EndTime = data.Action.Equals(CountDownAction.Start.ToString(), StringComparison.InvariantCultureIgnoreCase) ? DateTime.UtcNow.AddSeconds(seconds) : DateTime.MinValue
                 };
                 _context.Countdowns.Add(existedCountdown );
