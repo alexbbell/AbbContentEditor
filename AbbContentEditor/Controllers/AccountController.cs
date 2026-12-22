@@ -106,8 +106,7 @@ namespace AbbContentEditor.Controllers
                 // Trigger Email Confirmation
                 try
                 {
-                    var frontendBaseUrl = _configuration["FrontendBaseUrl"] ?? "https://alexey.beliaeff.ru";
-                    await SendEmailRegistrationAsync(user, frontendBaseUrl);
+                    await SendEmailRegistrationAsync(user);
                 }
                 catch (Exception emailEx)
                 {
@@ -223,8 +222,7 @@ namespace AbbContentEditor.Controllers
             var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
             // 4. Construct Link (Points to React Frontend Reset Password Page)
-            var frontendBaseUrl = (_configuration["FrontendBaseUrl"] ?? "https://alexey.beliaeff.ru").TrimEnd('/');
-            var resetLink = $"{frontendBaseUrl}/reset-password?email={Uri.EscapeDataString(user.Email!)}&code={encodedToken}";
+            var resetLink = $"{GetFrontendBaseUrl()}/reset-password?email={Uri.EscapeDataString(user.Email!)}&code={encodedToken}";
 
             // 5. Send email. Failures are logged but not reported to the client to avoid account enumeration.
             try
@@ -288,13 +286,17 @@ namespace AbbContentEditor.Controllers
             return Ok(new { Message = "Password has been successfully reset." });
         }
 
-        private async Task SendEmailRegistrationAsync(AbbAppUser user, string returnUrl)
+        /// <summary>Base URL of the React frontend from the "FrontendBaseUrl" setting, without a trailing slash.</summary>
+        private string GetFrontendBaseUrl() =>
+            (_configuration["FrontendBaseUrl"] ?? "https://words.realdevtips.com").TrimEnd('/');
+
+        private async Task SendEmailRegistrationAsync(AbbAppUser user)
         {
             var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
             var encodedCode = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
 
             var emailConfirmationUrl =
-                $"{returnUrl.TrimEnd('/')}/confirm-email?userId={Uri.EscapeDataString(user.Id)}&code={encodedCode}";
+                $"{GetFrontendBaseUrl()}/confirm-email?userId={Uri.EscapeDataString(user.Id)}&code={encodedCode}";
 
             var safeUrl = System.Net.WebUtility.HtmlEncode(emailConfirmationUrl);
             var body = BuildEmailBody(
