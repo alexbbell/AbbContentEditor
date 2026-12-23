@@ -14,6 +14,8 @@ namespace AbbContentEditor.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    // Admin-only: these endpoints read and change other users' accounts (passwords, roles)
+    [Authorize(Roles = "Admin")]
     public class UsersController : ControllerBase
     {
         private readonly UserManager<AbbAppUser> _userManager;

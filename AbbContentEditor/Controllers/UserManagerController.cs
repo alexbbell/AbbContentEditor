@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 ﻿using AbbContentEditor.Data;
 using AbbContentEditor.Data.Repositories;
 using AbbContentEditor.Data.UoW;
@@ -13,6 +14,8 @@ namespace AbbContentEditor.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    // Admin-only: these endpoints read and change other users' accounts (passwords, roles)
+    [Authorize(Roles = "Admin")]
     public class UserManagerController : ControllerBase
     {
         private readonly AbbAppContext _abbAppContext;

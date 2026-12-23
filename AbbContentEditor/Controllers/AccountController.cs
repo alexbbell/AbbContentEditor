@@ -4,6 +4,7 @@ using AbbContentEditor.Models;
 using AbbContentEditor.Models.Account;
 using AbbContentEditor.Models.Enums;
 using AbbContentEditor.Services;
+using Google.Apis.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Globalization;
+using System.Security.Claims;
+using System.Security.Cryptography;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 
@@ -27,6 +30,9 @@ namespace AbbContentEditor.Controllers
         // Time (UTC, round-trip format) the last confirmation email was sent, stored in Abb_UserTokens.
         private const string ConfirmationSentAtName = "ConfirmationEmailSentAt";
         private static readonly TimeSpan ConfirmationResendInterval = TimeSpan.FromMinutes(30);
+        // Provider name for Google logins in Abb_UserLogins
+        private const string GoogleProvider = "Google";
+        private const string BlockedMessage = "Your account has been blocked. Please contact the site administrator.";
 
         private readonly UserManager<AbbAppUser> _userManager;
         private readonly SignInManager<AbbAppUser> _signInManager;
@@ -35,6 +41,7 @@ namespace AbbContentEditor.Controllers
         private readonly ITokenManager _tokenManager;
         private readonly AbbAppContext _abbAppContext;
         private readonly ITurnstileService _turnstileService;
+        private readonly UserAccountService _userAccountService;
         private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
 
@@ -46,6 +53,7 @@ namespace AbbContentEditor.Controllers
             ITokenManager tokenManager,
             AbbAppContext abbAppContext,
             ITurnstileService turnstileService,
+            UserAccountService userAccountService,
             IEmailService emailService,
             IConfiguration configuration)
         {
@@ -56,6 +64,7 @@ namespace AbbContentEditor.Controllers
             _tokenManager = tokenManager;
             _abbAppContext = abbAppContext;
             _turnstileService = turnstileService;
+            _userAccountService = userAccountService;
             _emailService = emailService;
             _configuration = configuration;
         }
@@ -75,7 +84,8 @@ namespace AbbContentEditor.Controllers
                 var user = new AbbAppUser
                 {
                     UserName = model.Email,
-                    Email = model.Email
+                    Email = model.Email,
+                    RegDate = DateTime.UtcNow
                 };
 
                 var createResult = await _userManager.CreateAsync(user, model.Password);
@@ -219,7 +229,9 @@ namespace AbbContentEditor.Controllers
                 Email = user.Email ?? string.Empty,
                 EmailConfirmed = confirmed,
                 NextResendAvailableAt = nextResendAt,
-                ResendIntervalMinutes = (int)ConfirmationResendInterval.TotalMinutes
+                ResendIntervalMinutes = (int)ConfirmationResendInterval.TotalMinutes,
+                HasPassword = await _userManager.HasPasswordAsync(user),
+                GoogleLinked = (await _userManager.GetLoginsAsync(user)).Any(l => l.LoginProvider == GoogleProvider)
             });
         }
 
@@ -274,7 +286,8 @@ namespace AbbContentEditor.Controllers
         }
 
         /// <summary>
-        /// Changes the password of the logged-in user. Requires the current password.
+        /// Changes the password of the logged-in user. Requires the current password, except for accounts
+        /// created with Google that have no password yet: for them this sets the first password.
         /// </summary>
         [HttpPost]
         [Authorize]
@@ -292,7 +305,15 @@ namespace AbbContentEditor.Controllers
                 return Unauthorized();
             }
 
-            var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+            var hasPassword = await _userManager.HasPasswordAsync(user);
+            if (hasPassword && string.IsNullOrEmpty(model.CurrentPassword))
+            {
+                return BadRequest(new { Message = "Please enter your current password." });
+            }
+
+            var result = hasPassword
+                ? await _userManager.ChangePasswordAsync(user, model.CurrentPassword!, model.NewPassword)
+                : await _userManager.AddPasswordAsync(user, model.NewPassword);
             if (!result.Succeeded)
             {
                 var message = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))
@@ -301,13 +322,19 @@ namespace AbbContentEditor.Controllers
                 return BadRequest(new { Message = message });
             }
 
-            _logger.LogInformation("User {Email} changed the password.", user.Email);
-            return Ok(new { Message = "Your password has been changed." });
+            _logger.LogInformation("User {Email} {Action} the password.", user.Email, hasPassword ? "changed" : "set");
+            return Ok(new
+            {
+                Message = hasPassword
+                    ? "Your password has been changed."
+                    : "Your password has been set. You can now also log in with your email and password."
+            });
         }
 
         /// <summary>
         /// Deletes the logged-in user's account with all their data: word collections, exercise sessions,
-        /// answer history (statistics), countdown timer, roles and tokens. Requires the current password.
+        /// answer history (statistics), countdown timer, roles and tokens. Requires the current password,
+        /// or for accounts without a password, a fresh Google ID token of the linked Google account.
         /// </summary>
         [HttpDelete]
         [Authorize]
@@ -325,9 +352,24 @@ namespace AbbContentEditor.Controllers
                 return Unauthorized();
             }
 
-            if (!await _userManager.CheckPasswordAsync(user, model.Password))
+            if (await _userManager.HasPasswordAsync(user))
             {
-                return BadRequest(new { Message = "The password is incorrect." });
+                if (string.IsNullOrEmpty(model.Password) || !await _userManager.CheckPasswordAsync(user, model.Password))
+                {
+                    return BadRequest(new { Message = "The password is incorrect." });
+                }
+            }
+            else
+            {
+                // Google-only account: the user confirms by signing in with the linked Google account again
+                var payload = string.IsNullOrEmpty(model.GoogleIdToken) ? null : await ValidateGoogleIdTokenAsync(model.GoogleIdToken);
+                var linkedGoogleIds = (await _userManager.GetLoginsAsync(user))
+                    .Where(l => l.LoginProvider == GoogleProvider)
+                    .Select(l => l.ProviderKey);
+                if (payload == null || !linkedGoogleIds.Contains(payload.Subject))
+                {
+                    return BadRequest(new { Message = "Please confirm with the Google account you sign in with." });
+                }
             }
 
             // Don't let the site lose its administrators through the profile page
@@ -336,38 +378,19 @@ namespace AbbContentEditor.Controllers
                 return BadRequest(new { Message = "Administrator accounts can't be deleted from the profile page." });
             }
 
-            await using var transaction = await _abbAppContext.Database.BeginTransactionAsync();
             try
             {
-                var userId = user.Id;
-
-                // Statistics: answers first, then the sessions they belong to
-                await _abbAppContext.WordHistories.Where(h => h.IdentityUserId == userId).ExecuteDeleteAsync();
-                await _abbAppContext.ExerciseSessions.Where(s => s.IdentityUserId == userId).ExecuteDeleteAsync();
-                await _abbAppContext.WordCollections.Where(c => EF.Property<string>(c, "AuthorId") == userId).ExecuteDeleteAsync();
-
-                // The countdown timer uses the user's id as its key and has no foreign key
-                if (Guid.TryParse(userId, out var countdownId))
-                {
-                    await _abbAppContext.Countdowns.Where(c => c.Id == countdownId).ExecuteDeleteAsync();
-                }
-
-                // Removes the user with their roles, claims, logins and tokens
-                var deleteResult = await _userManager.DeleteAsync(user);
+                var deleteResult = await _userAccountService.DeleteUserWithDataAsync(user);
                 if (!deleteResult.Succeeded)
                 {
-                    await transaction.RollbackAsync();
                     _logger.LogError("Deleting account {Email} failed: {Errors}",
                         user.Email, string.Join(", ", deleteResult.Errors.Select(e => e.Description)));
                     return StatusCode(StatusCodes.Status500InternalServerError,
                         new { Message = "Could not delete the account. Please try again later." });
                 }
-
-                await transaction.CommitAsync();
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync();
                 _logger.LogError(ex, "Deleting account {Email} failed", user.Email);
                 return StatusCode(StatusCodes.Status500InternalServerError,
                     new { Message = "Could not delete the account. Please try again later." });
@@ -565,6 +588,168 @@ namespace AbbContentEditor.Controllers
   <p style=""color:#666;font-size:13px"">{footer}</p>
 </div>";
 
+        /// <summary>
+        /// Brings the email role up to date and creates a new access/refresh token pair for a signed-in user.
+        /// </summary>
+        private async Task<AuthenticationResponse> IssueTokensAsync(AbbAppUser user)
+        {
+            await SyncEmailConfirmationRoleAsync(user);
+            var userRoles = await _userManager.GetRolesAsync(user);
+
+            var refreshToken = _tokenManager.GenerateRefreshToken();
+            // The Name claim must be the UserName: controllers look the user up with FindByNameAsync(User.Identity.Name)
+            var accessToken = _tokenManager.GenerateAccessToken(user.UserName ?? user.Email ?? string.Empty, userRoles);
+
+            // Upsert: one refresh token row per user (PK = UserId + LoginProvider + Name)
+            await _userManager.SetAuthenticationTokenAsync(user, RefreshTokenProvider, RefreshTokenName, refreshToken);
+            await _userAccountService.RecordLoginAsync(user);
+
+            return new AuthenticationResponse
+            {
+                User = new UserDto
+                {
+                    Email = user.Email ?? string.Empty,
+                    UserName = user.UserName ?? string.Empty,
+                    Id = new Guid(user.Id)
+                },
+                AccessToken = accessToken,
+                RefreshToken = refreshToken
+            };
+        }
+
+        /// <summary>
+        /// Validates a Google ID token: Google's signature, expiry, issuer, and that it was issued for our
+        /// client id (Google:ClientId). Returns null if the token is invalid or Google sign-in isn't configured.
+        /// </summary>
+        private async Task<GoogleJsonWebSignature.Payload?> ValidateGoogleIdTokenAsync(string idToken)
+        {
+            var clientId = _configuration["Google:ClientId"];
+            if (string.IsNullOrEmpty(clientId))
+            {
+                _logger.LogError("Google sign-in is not configured: Google:ClientId is missing.");
+                return null;
+            }
+
+            try
+            {
+                return await GoogleJsonWebSignature.ValidateAsync(idToken,
+                    new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { clientId } });
+            }
+            catch (InvalidJwtException ex)
+            {
+                _logger.LogWarning(ex, "Invalid Google ID token");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Signs in with a Google ID token from the "Sign in with Google" button. Creates the account on first
+        /// sign-in, or links Google to an existing account with the same (Google-verified) email.
+        /// </summary>
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("GoogleLogin")]
+        public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginRequestModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var payload = await ValidateGoogleIdTokenAsync(model.IdToken);
+            if (payload == null)
+            {
+                return Unauthorized(new { Message = "Google sign-in failed. Please try again." });
+            }
+
+            if (string.IsNullOrEmpty(payload.Email) || !payload.EmailVerified)
+            {
+                return Unauthorized(new { Message = "Your Google account has no verified email address." });
+            }
+
+            var loginInfo = new UserLoginInfo(GoogleProvider, payload.Subject, GoogleProvider);
+
+            // 1. Already linked: Subject is Google's permanent user id
+            var user = await _userManager.FindByLoginAsync(GoogleProvider, payload.Subject);
+
+            if (user == null)
+            {
+                user = await _userManager.FindByEmailAsync(payload.Email);
+
+                if (user != null)
+                {
+                    // 2. Existing account with this email: link Google to it
+                    if (!user.EmailConfirmed)
+                    {
+                        // Whoever registered this email never proved they own it. Drop their password and
+                        // session so they can't keep access to an account that now belongs to the Google owner.
+                        if (await _userManager.HasPasswordAsync(user))
+                        {
+                            await _userManager.RemovePasswordAsync(user);
+                        }
+                        await _userManager.RemoveAuthenticationTokenAsync(user, RefreshTokenProvider, RefreshTokenName);
+                        await _userManager.RemoveAuthenticationTokenAsync(user, RefreshTokenProvider, ConfirmationSentAtName);
+
+                        user.EmailConfirmed = true;
+                        await _userManager.UpdateAsync(user);
+                    }
+
+                    var linkResult = await _userManager.AddLoginAsync(user, loginInfo);
+                    if (!linkResult.Succeeded)
+                    {
+                        _logger.LogError("Linking Google to {Email} failed: {Errors}",
+                            user.Email, string.Join(", ", linkResult.Errors.Select(e => e.Description)));
+                        return StatusCode(StatusCodes.Status500InternalServerError,
+                            new { Message = "Google sign-in failed. Please try again later." });
+                    }
+                    _logger.LogInformation("Google account linked to {Email}", user.Email);
+                }
+                else
+                {
+                    // 3. New user: account without a password, email already verified by Google
+                    user = new AbbAppUser
+                    {
+                        UserName = payload.Email,
+                        Email = payload.Email,
+                        EmailConfirmed = true,
+                        FirstName = payload.GivenName,
+                        LastName = payload.FamilyName,
+                        RegDate = DateTime.UtcNow
+                    };
+
+                    var createResult = await _userManager.CreateAsync(user);
+                    if (createResult.Succeeded)
+                    {
+                        createResult = await _userManager.AddToRoleAsync(user, UserRoles.Guest.ToString());
+                    }
+                    if (createResult.Succeeded)
+                    {
+                        createResult = await _userManager.AddLoginAsync(user, loginInfo);
+                    }
+                    if (!createResult.Succeeded)
+                    {
+                        _logger.LogError("Creating Google user {Email} failed: {Errors}",
+                            payload.Email, string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                        if (user.Id != null && await _userManager.FindByIdAsync(user.Id) != null)
+                        {
+                            await _userManager.DeleteAsync(user);
+                        }
+                        return StatusCode(StatusCodes.Status500InternalServerError,
+                            new { Message = "Could not create your account. Please try again later." });
+                    }
+                    _logger.LogInformation("User {Email} registered with Google", user.Email);
+                }
+            }
+
+            if (UserAccountService.IsBlocked(user))
+            {
+                _logger.LogInformation("Blocked user {Email} tried to sign in with Google.", user.Email);
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = BlockedMessage });
+            }
+
+            return Ok(await IssueTokensAsync(user));
+        }
+
         [HttpPost]
         [Route("Login")]
         [AllowAnonymous]
@@ -580,29 +765,16 @@ namespace AbbContentEditor.Controllers
                 var user = await _userManager.FindByNameAsync(model.Email);
                 if (user == null) return Unauthorized(new { message = "Access denied. Please provide valid credentials" });
 
+                // Lockout is reported before the password is checked: only say "blocked" to someone who knows the password
+                if (result.IsLockedOut && await _userManager.CheckPasswordAsync(user, model.Password))
+                {
+                    _logger.LogInformation("Blocked user {Email} tried to log in.", model.Email);
+                    return StatusCode(StatusCodes.Status403Forbidden, new { message = BlockedMessage });
+                }
+
                 if (result.Succeeded)
                 {
-                    await SyncEmailConfirmationRoleAsync(user);
-                    IList<string> userRoles = await _userManager.GetRolesAsync(user);
-
-                    var refreshToken = _tokenManager.GenerateRefreshToken();
-                    var accessToken = _tokenManager.GenerateAccessToken(model.Email, userRoles);
-
-                    AuthenticationResponse tokenApiModel = new AuthenticationResponse()
-                    {
-                        User = new UserDto()
-                        {
-                            Email = user.Email ?? string.Empty,
-                            Id = new Guid(user.Id)
-                        },
-                        AccessToken = accessToken,
-                        RefreshToken = refreshToken
-                    };
-
-                    // Upsert: one refresh token row per user (PK = UserId + LoginProvider + Name)
-                    await _userManager.SetAuthenticationTokenAsync(user, RefreshTokenProvider, RefreshTokenName, refreshToken);
-
-                    return Ok(tokenApiModel);
+                    return Ok(await IssueTokensAsync(user));
                 }
                 else
                 {
@@ -624,17 +796,38 @@ namespace AbbContentEditor.Controllers
             if (string.IsNullOrEmpty(accessToken) || string.IsNullOrEmpty(refreshToken))
                 return BadRequest("Invalid client request");
 
-            var principal = _tokenManager.GetPrincipalFromExpiredToken(accessToken);
-            var user = await _userManager.GetUserAsync(principal);
+            // The access token may be expired, but its signature must be ours
+            ClaimsPrincipal principal;
+            try
+            {
+                principal = _tokenManager.GetPrincipalFromExpiredToken(accessToken);
+            }
+            catch (Exception ex) when (ex is SecurityTokenException or ArgumentException)
+            {
+                return BadRequest("Invalid client request");
+            }
 
+            // Our tokens carry the user name in the Name claim (there is no NameIdentifier claim)
+            var user = await _userManager.FindByNameAsync(principal.Identity?.Name ?? string.Empty);
             if (user is null)
                 return BadRequest("Invalid client request");
 
-            var roles = await _userManager.GetRolesAsync(user);
-            var handler = new JwtSecurityTokenHandler();
-            var jwtSecurityToken = handler.ReadJwtToken(accessToken);
+            // The refresh token must be the one issued last to this user; it is single-use (rotated below)
+            var storedRefreshToken = await _userManager.GetAuthenticationTokenAsync(user, RefreshTokenProvider, RefreshTokenName);
+            if (string.IsNullOrEmpty(storedRefreshToken) ||
+                !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(storedRefreshToken), Encoding.UTF8.GetBytes(refreshToken)))
+            {
+                _logger.LogWarning("Refresh with an unknown refresh token for {Email}", user.Email);
+                return Unauthorized(new { Message = "Your session has expired. Please log in again." });
+            }
 
-            var newAccessToken = _tokenManager.GenerateAccessToken(user.Email ?? string.Empty, roles);
+            if (UserAccountService.IsBlocked(user))
+                return StatusCode(StatusCodes.Status403Forbidden, new { Message = BlockedMessage });
+
+            await SyncEmailConfirmationRoleAsync(user);
+            var roles = await _userManager.GetRolesAsync(user);
+
+            var newAccessToken = _tokenManager.GenerateAccessToken(user.UserName ?? user.Email ?? string.Empty, roles);
             var newRefreshToken = _tokenManager.GenerateRefreshToken();
 
             // Upsert: one refresh token row per user (PK = UserId + LoginProvider + Name)

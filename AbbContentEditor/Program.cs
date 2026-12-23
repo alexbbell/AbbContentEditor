@@ -184,6 +184,7 @@ try
     .AddDefaultTokenProviders();
 
     builder.Services.AddScoped<CreateDefaultData>();
+    builder.Services.AddScoped<UserAccountService>();
 
     builder.Services.AddAuthorization(options =>
     {
@@ -209,6 +210,36 @@ try
             IssuerSigningKey = signingKey,
             ValidateIssuerSigningKey = true,
             ClockSkew = TimeSpan.Zero // Optional: Set clock skew to zero for testing purposes
+        };
+
+        // Access tokens live for hours: reject them at once when the user is blocked or deleted
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userName = context.Principal?.Identity?.Name;
+                if (string.IsNullOrEmpty(userName))
+                {
+                    context.Fail("Token has no user name.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<AbbAppContext>();
+                var normalized = userName.ToUpperInvariant();
+                var account = await db.Users.AsNoTracking()
+                    .Where(u => u.NormalizedUserName == normalized)
+                    .Select(u => new { u.LockoutEnd })
+                    .FirstOrDefaultAsync();
+
+                if (account == null)
+                {
+                    context.Fail("User no longer exists.");
+                }
+                else if (account.LockoutEnd.HasValue && account.LockoutEnd.Value > DateTimeOffset.UtcNow)
+                {
+                    context.Fail("User is blocked.");
+                }
+            }
         };
     });
 
