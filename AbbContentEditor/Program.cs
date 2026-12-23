@@ -174,8 +174,9 @@ try
     builder.Services.AddIdentity<AbbAppUser, AbbAppUserRole>(options =>
     {
         options.User.RequireUniqueEmail = true;
-        options.SignIn.RequireConfirmedAccount = true; // for test only!
-        options.SignIn.RequireConfirmedEmail = true;
+        // Users with an unconfirmed email can log in; they get the UnconfirmedEmail role until they confirm.
+        options.SignIn.RequireConfirmedAccount = false;
+        options.SignIn.RequireConfirmedEmail = false;
         options.SignIn.RequireConfirmedPhoneNumber = false;
     })
     .AddRoles<AbbAppUserRole>()

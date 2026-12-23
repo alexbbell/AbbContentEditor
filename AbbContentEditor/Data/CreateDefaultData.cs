@@ -22,6 +22,9 @@ namespace AbbContentEditor.Data
 
         public async Task InitializeAsync()
         {
+            // Runs on every start so roles added later (e.g. UnconfirmedEmail) appear in existing databases
+            await EnsureRolesAsync();
+
             var existingUser = await _userManager.FindByEmailAsync("alexey@beliaeff.ru");
             if (existingUser == null)
             {
@@ -30,16 +33,10 @@ namespace AbbContentEditor.Data
             }
         }
 
-        public async Task CreateDefaultUser()
+        /// <summary>Creates every role from <see cref="UserRoles"/> that is not in the database yet.</summary>
+        public async Task EnsureRolesAsync()
         {
-            var roles = new[] {
-                UserRoles.Guest.ToString(),
-                UserRoles.Contributor.ToString(),
-                UserRoles.Admin.ToString()
-            };
-
-            // 1. Ensure Roles Exist with UNIQUE IDs
-            foreach (var role in roles)
+            foreach (var role in Enum.GetNames<UserRoles>())
             {
                 if (!await _roleManager.RoleExistsAsync(role))
                 {
@@ -53,6 +50,12 @@ namespace AbbContentEditor.Data
                     });
                 }
             }
+        }
+
+        public async Task CreateDefaultUser()
+        {
+            // 1. Ensure Roles Exist with UNIQUE IDs
+            await EnsureRolesAsync();
 
             const string defaultEmail = "alexey@beliaeff.ru";
 

@@ -8,8 +8,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 
@@ -22,6 +24,9 @@ namespace AbbContentEditor.Controllers
         // Refresh token storage key in Abb_UserTokens. The name is historical; kept so existing rows still match.
         private const string RefreshTokenProvider = "abb";
         private const string RefreshTokenName = "PasswordResetToken";
+        // Time (UTC, round-trip format) the last confirmation email was sent, stored in Abb_UserTokens.
+        private const string ConfirmationSentAtName = "ConfirmationEmailSentAt";
+        private static readonly TimeSpan ConfirmationResendInterval = TimeSpan.FromMinutes(30);
 
         private readonly UserManager<AbbAppUser> _userManager;
         private readonly SignInManager<AbbAppUser> _signInManager;
@@ -87,7 +92,7 @@ namespace AbbContentEditor.Controllers
                     });
                 }
 
-                var roleResult = await _userManager.AddToRoleAsync(user, UserRoles.Guest.ToString());
+                var roleResult = await _userManager.AddToRoleAsync(user, UserRoles.UnconfirmedEmail.ToString());
                 if (!roleResult.Succeeded)
                 {
                     await _userManager.DeleteAsync(user);
@@ -103,27 +108,29 @@ namespace AbbContentEditor.Controllers
                     });
                 }
 
-                // Trigger Email Confirmation
+                _logger.LogInformation("User {Email} successfully registered.", model.Email);
+
+                // Trigger Email Confirmation. The account is kept even if sending fails:
+                // the user can log in and request a new confirmation email from the profile page.
                 try
                 {
                     await SendEmailRegistrationAsync(user);
                 }
                 catch (Exception emailEx)
                 {
-                    // Roll back so the user can register again with the same email once mail delivery works
-                    _logger.LogError(emailEx, "Failed to send confirmation email to {Email}. Rolling back registration.", model.Email);
-                    await _userManager.DeleteAsync(user);
-
-                    return StatusCode(StatusCodes.Status500InternalServerError, new ProblemDetails
+                    _logger.LogError(emailEx, "Failed to send confirmation email to {Email}.", model.Email);
+                    return Ok(new
                     {
-                        Status = StatusCodes.Status500InternalServerError,
-                        Title = "Registration Failed",
-                        Detail = "Could not send the confirmation email. Please try again later."
+                        Message = "User registered successfully, but the confirmation email could not be sent. " +
+                                  "Please log in and request a new confirmation email from your profile."
                     });
                 }
 
-                _logger.LogInformation("User {Email} successfully registered.", model.Email);
-                return Ok(new { Message = "User registered successfully. Please check your email to confirm registration." });
+                return Ok(new
+                {
+                    Message = "User registered successfully. Please check your email to confirm registration. " +
+                              "You can already log in; if the email doesn't arrive, request a new one from your profile."
+                });
             }
             catch (Exception ex)
             {
@@ -161,6 +168,7 @@ namespace AbbContentEditor.Controllers
 
             if (await _userManager.IsEmailConfirmedAsync(user))
             {
+                await SyncEmailConfirmationRoleAsync(user);
                 return Ok(new { Message = "Your email is already confirmed." });
             }
 
@@ -183,7 +191,190 @@ namespace AbbContentEditor.Controllers
                 return BadRequest(new { Message = invalidLinkMessage });
             }
 
+            await SyncEmailConfirmationRoleAsync(user);
+            await _userManager.RemoveAuthenticationTokenAsync(user, RefreshTokenProvider, ConfirmationSentAtName);
+
             return Ok(new { Message = "Email confirmed successfully." });
+        }
+
+        /// <summary>
+        /// Email confirmation status of the logged-in user, for the profile page.
+        /// </summary>
+        [HttpGet]
+        [Authorize]
+        [Route("EmailStatus")]
+        public async Task<IActionResult> EmailStatus()
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var confirmed = await _userManager.IsEmailConfirmedAsync(user);
+            var nextResendAt = confirmed ? null : await GetNextConfirmationResendAtAsync(user);
+
+            return Ok(new EmailStatusResponse
+            {
+                Email = user.Email ?? string.Empty,
+                EmailConfirmed = confirmed,
+                NextResendAvailableAt = nextResendAt,
+                ResendIntervalMinutes = (int)ConfirmationResendInterval.TotalMinutes
+            });
+        }
+
+        /// <summary>
+        /// Sends a new confirmation email to the logged-in user. Allowed once per <see cref="ConfirmationResendInterval"/>.
+        /// </summary>
+        [HttpPost]
+        [Authorize]
+        [Route("ResendConfirmationEmail")]
+        public async Task<IActionResult> ResendConfirmationEmail()
+        {
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            if (await _userManager.IsEmailConfirmedAsync(user))
+            {
+                await SyncEmailConfirmationRoleAsync(user);
+                return BadRequest(new { Message = "Your email is already confirmed." });
+            }
+
+            var nextResendAt = await GetNextConfirmationResendAtAsync(user);
+            if (nextResendAt != null)
+            {
+                var wait = nextResendAt.Value - DateTime.UtcNow;
+                Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
+                return StatusCode(StatusCodes.Status429TooManyRequests, new
+                {
+                    Message = $"You can request a new confirmation email in {(int)Math.Ceiling(wait.TotalMinutes)} min.",
+                    NextResendAvailableAt = nextResendAt
+                });
+            }
+
+            try
+            {
+                await SendEmailRegistrationAsync(user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to resend confirmation email to {Email}", user.Email);
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    new { Message = "Could not send the confirmation email. Please try again later." });
+            }
+
+            return Ok(new
+            {
+                Message = "A new confirmation email has been sent.",
+                NextResendAvailableAt = DateTime.UtcNow.Add(ConfirmationResendInterval)
+            });
+        }
+
+        /// <summary>
+        /// Changes the password of the logged-in user. Requires the current password.
+        /// </summary>
+        [HttpPost]
+        [Authorize]
+        [Route("ChangePassword")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+            if (!result.Succeeded)
+            {
+                var message = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch))
+                    ? "The current password is incorrect."
+                    : string.Join(" ", result.Errors.Select(e => e.Description));
+                return BadRequest(new { Message = message });
+            }
+
+            _logger.LogInformation("User {Email} changed the password.", user.Email);
+            return Ok(new { Message = "Your password has been changed." });
+        }
+
+        /// <summary>
+        /// Deletes the logged-in user's account with all their data: word collections, exercise sessions,
+        /// answer history (statistics), countdown timer, roles and tokens. Requires the current password.
+        /// </summary>
+        [HttpDelete]
+        [Authorize]
+        [Route("DeleteAccount")]
+        public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequestModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var user = await _userManager.FindByNameAsync(User.Identity?.Name ?? string.Empty);
+            if (user == null)
+            {
+                return Unauthorized();
+            }
+
+            if (!await _userManager.CheckPasswordAsync(user, model.Password))
+            {
+                return BadRequest(new { Message = "The password is incorrect." });
+            }
+
+            // Don't let the site lose its administrators through the profile page
+            if (await _userManager.IsInRoleAsync(user, UserRoles.Admin.ToString()))
+            {
+                return BadRequest(new { Message = "Administrator accounts can't be deleted from the profile page." });
+            }
+
+            await using var transaction = await _abbAppContext.Database.BeginTransactionAsync();
+            try
+            {
+                var userId = user.Id;
+
+                // Statistics: answers first, then the sessions they belong to
+                await _abbAppContext.WordHistories.Where(h => h.IdentityUserId == userId).ExecuteDeleteAsync();
+                await _abbAppContext.ExerciseSessions.Where(s => s.IdentityUserId == userId).ExecuteDeleteAsync();
+                await _abbAppContext.WordCollections.Where(c => EF.Property<string>(c, "AuthorId") == userId).ExecuteDeleteAsync();
+
+                // The countdown timer uses the user's id as its key and has no foreign key
+                if (Guid.TryParse(userId, out var countdownId))
+                {
+                    await _abbAppContext.Countdowns.Where(c => c.Id == countdownId).ExecuteDeleteAsync();
+                }
+
+                // Removes the user with their roles, claims, logins and tokens
+                var deleteResult = await _userManager.DeleteAsync(user);
+                if (!deleteResult.Succeeded)
+                {
+                    await transaction.RollbackAsync();
+                    _logger.LogError("Deleting account {Email} failed: {Errors}",
+                        user.Email, string.Join(", ", deleteResult.Errors.Select(e => e.Description)));
+                    return StatusCode(StatusCodes.Status500InternalServerError,
+                        new { Message = "Could not delete the account. Please try again later." });
+                }
+
+                await transaction.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogError(ex, "Deleting account {Email} failed", user.Email);
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    new { Message = "Could not delete the account. Please try again later." });
+            }
+
+            _logger.LogInformation("User {Email} deleted their account.", user.Email);
+            return Ok(new { Message = "Your account and all your data have been deleted." });
         }
 
         /// <summary>
@@ -307,7 +498,58 @@ namespace AbbContentEditor.Controllers
                 "This link expires in 4 hours. If you didn't create an account, you can ignore this email.");
 
             await _emailService.SendEmailAsync(user.Email!, "Confirm your ABWords account", body);
+            await _userManager.SetAuthenticationTokenAsync(user, RefreshTokenProvider, ConfirmationSentAtName,
+                DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
             _logger.LogInformation("Confirmation email sent to {Email}", user.Email);
+        }
+
+        /// <summary>
+        /// When the user may request the next confirmation email, or null if they may request it now.
+        /// </summary>
+        private async Task<DateTime?> GetNextConfirmationResendAtAsync(AbbAppUser user)
+        {
+            var sentAtRaw = await _userManager.GetAuthenticationTokenAsync(user, RefreshTokenProvider, ConfirmationSentAtName);
+            if (!DateTime.TryParse(sentAtRaw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var sentAt))
+            {
+                return null;
+            }
+
+            var nextAt = sentAt.ToUniversalTime().Add(ConfirmationResendInterval);
+            return nextAt > DateTime.UtcNow ? nextAt : null;
+        }
+
+        /// <summary>
+        /// Keeps the UnconfirmedEmail role in step with <see cref="IdentityUser.EmailConfirmed"/>:
+        /// unconfirmed users get UnconfirmedEmail instead of Guest; confirmed users lose it and get Guest
+        /// if they have no other role. Also fixes users who registered before the role existed.
+        /// </summary>
+        private async Task SyncEmailConfirmationRoleAsync(AbbAppUser user)
+        {
+            var unconfirmedRole = UserRoles.UnconfirmedEmail.ToString();
+            var guestRole = UserRoles.Guest.ToString();
+            var roles = await _userManager.GetRolesAsync(user);
+
+            if (!user.EmailConfirmed)
+            {
+                if (!roles.Contains(unconfirmedRole))
+                {
+                    await _userManager.AddToRoleAsync(user, unconfirmedRole);
+                }
+                if (roles.Contains(guestRole))
+                {
+                    await _userManager.RemoveFromRoleAsync(user, guestRole);
+                }
+                return;
+            }
+
+            if (roles.Contains(unconfirmedRole))
+            {
+                await _userManager.RemoveFromRoleAsync(user, unconfirmedRole);
+                if (roles.Count == 1)
+                {
+                    await _userManager.AddToRoleAsync(user, guestRole);
+                }
+            }
         }
 
         /// <summary>Builds a simple HTML email with a call-to-action button. <paramref name="safeUrl"/> must already be HTML-encoded.</summary>
@@ -338,9 +580,11 @@ namespace AbbContentEditor.Controllers
                 var user = await _userManager.FindByNameAsync(model.Email);
                 if (user == null) return Unauthorized(new { message = "Access denied. Please provide valid credentials" });
 
-                IList<string> userRoles = await _userManager.GetRolesAsync(user);
                 if (result.Succeeded)
                 {
+                    await SyncEmailConfirmationRoleAsync(user);
+                    IList<string> userRoles = await _userManager.GetRolesAsync(user);
+
                     var refreshToken = _tokenManager.GenerateRefreshToken();
                     var accessToken = _tokenManager.GenerateAccessToken(model.Email, userRoles);
 
