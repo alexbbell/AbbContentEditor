@@ -3,6 +3,7 @@ using AbbContentEditor.Data;
 using AbbContentEditor.Helpers;
 using AbbContentEditor.Models;
 using AbbContentEditor.Models.Account;
+using AbbContentEditor.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -54,7 +55,10 @@ namespace AbbContentEditor.Tests
                 _logger.Object,
                 _tokenManager.Object,
                 _context.Object,
-                null!, null!, null!
+                null!, // ITurnstileService: not used by Login
+                new UserAccountService(_userManager.Object, _context.Object),
+                null!, // IEmailService: not used by Login
+                null!  // IConfiguration: not used by Login
             );
 
         }
@@ -75,7 +79,8 @@ namespace AbbContentEditor.Tests
                 RememberMe = false
             };
 
-            var user = new AbbAppUser { Id = "123", Email = model.Email, UserName = model.Email };
+            // The response converts the id to a Guid
+            var user = new AbbAppUser { Id = Guid.NewGuid().ToString(), Email = model.Email, UserName = model.Email, EmailConfirmed = true };
 
             _signInManager.Setup(m => m.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, false))
                 .ReturnsAsync(Microsoft.AspNetCore.Identity.SignInResult.Success);
@@ -88,8 +93,9 @@ namespace AbbContentEditor.Tests
 
             _tokenManager.Setup(m => m.GenerateRefreshToken()).Returns("refresh_token");
 
-            _context.Setup(c => c.UserTokens.Add(It.IsAny<IdentityUserToken<string>>()));
-            _context.Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+            // Refresh token and last-login time are stored through UserManager
+            _userManager.Setup(m => m.SetAuthenticationTokenAsync(user, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(IdentityResult.Success);
 
             // Act
             var result = await _controller.Login(model);
@@ -103,6 +109,8 @@ namespace AbbContentEditor.Tests
 
             Assert.That(response.AccessToken, Is.EqualTo("access_token"));
             Assert.That(response.RefreshToken, Is.EqualTo("refresh_token"));
+            Assert.That(response.User.Email, Is.EqualTo(model.Email));
+            _userManager.Verify(m => m.SetAuthenticationTokenAsync(user, It.IsAny<string>(), It.IsAny<string>(), "refresh_token"), Times.Once);
         }
 
 
