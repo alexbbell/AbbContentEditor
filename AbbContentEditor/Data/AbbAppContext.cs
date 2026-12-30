@@ -3,6 +3,8 @@ using AbbContentEditor.Models.Words;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using System.Text.Json;
 
 namespace AbbContentEditor.Data
 {
@@ -13,6 +15,7 @@ namespace AbbContentEditor.Data
         public virtual DbSet<BankOperation> BankOperations { get; set; }
         public virtual DbSet<Countdown> Countdowns { get; set; }
         public virtual DbSet<WordCollection> WordCollections { get; set; }
+        public virtual DbSet<PreparedCollection> PreparedCollections { get; set; }
         public virtual DbSet<WordHistory> WordHistories { get; set; }
         public virtual DbSet<ExerciseSession> ExerciseSessions { get; set; }
         public virtual DbSet<SiteRequest> SiteRequests { get; set; }
@@ -28,6 +31,24 @@ namespace AbbContentEditor.Data
             {
                 entity.Property(e => e.WordsCollection)
                       .HasColumnType("jsonb");
+            });
+
+            modelBuilder.Entity<PreparedCollection>(entity =>
+            {
+                entity.Property(e => e.Title).HasMaxLength(200);
+                entity.Property(e => e.Level).HasMaxLength(2);
+                entity.Property(e => e.WordLanguage).HasMaxLength(3);
+                entity.Property(e => e.TranslationLanguage).HasMaxLength(3);
+                entity.Property(e => e.Words)
+                      .HasColumnType("jsonb")
+                      .HasConversion(
+                          words => JsonSerializer.Serialize(words, JsonSerializerOptions.Web),
+                          json => JsonSerializer.Deserialize<List<Word>>(json, JsonSerializerOptions.Web) ?? new List<Word>(),
+                          // The list is always replaced as a whole, never changed in place
+                          new ValueComparer<List<Word>>(
+                              (a, b) => ReferenceEquals(a, b),
+                              words => words.Count,
+                              words => words));
             });
 
             modelBuilder.Entity<ExerciseSession>(entity =>

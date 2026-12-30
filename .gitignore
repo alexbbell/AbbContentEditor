@@ -367,3 +367,6 @@ FodyWeavers.xsd
 /AbbContentEditor/appsettings.dev.json
 
 appsettings.json
+migrate20261226.sql
+/scripts/*
+efbundle

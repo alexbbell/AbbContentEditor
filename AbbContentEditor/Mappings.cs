@@ -59,6 +59,29 @@ namespace AbbContentEditor
             TwoFactorEnabled = src.TwoFactorEnabled,
         };
 
+        public static PreparedCollectionListItemDto ToListItemDto(this PreparedCollection src) => new()
+        {
+            Id = src.Id,
+            Title = src.Title,
+            Level = src.Level,
+            WordLanguage = src.WordLanguage,
+            TranslationLanguage = src.TranslationLanguage,
+            WordCount = src.Words.Count,
+            UpdDate = src.UpdDate,
+        };
+
+        public static PreparedCollectionDto ToDto(this PreparedCollection src) => new()
+        {
+            Id = src.Id,
+            Title = src.Title,
+            Level = src.Level,
+            WordLanguage = src.WordLanguage,
+            TranslationLanguage = src.TranslationLanguage,
+            WordCount = src.Words.Count,
+            UpdDate = src.UpdDate,
+            Words = src.Words,
+        };
+
         public static ExerciseSessionDto ToDto(this ExerciseSession src) => new()
         {
             Id = src.Id,

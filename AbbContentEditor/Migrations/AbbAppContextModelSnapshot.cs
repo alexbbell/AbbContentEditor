@@ -18,7 +18,7 @@ namespace AbbContentEditor.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.10")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -151,7 +151,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("BankOperations", (string)null);
+                    b.ToTable("BankOperations");
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Blog", b =>
@@ -194,7 +194,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.ToTable("Blogs", (string)null);
+                    b.ToTable("Blogs");
 
                     b.HasData(
                         new
@@ -206,7 +206,7 @@ namespace AbbContentEditor.Migrations
                             Preview = "Vitafit Digital Personal Scales for People, Weighing Professional since 2001, Body Scales with Clear LED Display and Step-On, 180 kg, Batteries Included, Silver Black…",
                             TheText = "HIGH PRECISION GUARANTEE With more than 20 years experience in the scale industry, we have developed the scale with the best technology and expertise, guaranteeing high accuracy of 0.1lb/0.05kg throughout the life of the scale.\r\nEasy to use: the scale people uses up-to-date digital technology, along with many friendly functions, including: auto calibration, auto step up, auto power off, convenient large platform in 280 x 280 mm, 3 x AAA batteries included, 3 unit switch: lb/kg/st, and high precision in full weighing range.",
                             Title = "My first blog post from dbcontext migration",
-                            UpdDate = new DateTime(2026, 11, 24, 15, 38, 55, 10, DateTimeKind.Utc).AddTicks(9340)
+                            UpdDate = new DateTime(2026, 12, 26, 9, 53, 45, 579, DateTimeKind.Utc).AddTicks(3602)
                         });
                 });
 
@@ -224,7 +224,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Categories", (string)null);
+                    b.ToTable("Categories");
 
                     b.HasData(
                         new
@@ -262,7 +262,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Countdowns", (string)null);
+                    b.ToTable("Countdowns");
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.SiteRequest", b =>
@@ -298,7 +298,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("SiteRequests", (string)null);
+                    b.ToTable("SiteRequests");
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Words.ExerciseSession", b =>
@@ -326,7 +326,50 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("IdentityUserId", "StartedAt");
 
-                    b.ToTable("ExerciseSessions", (string)null);
+                    b.ToTable("ExerciseSessions");
+                });
+
+            modelBuilder.Entity("AbbContentEditor.Models.Words.PreparedCollection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<DateTime?>("PubDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("TranslationLanguage")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateTime>("UpdDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WordLanguage")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Words")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PreparedCollections");
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Words.WordCollection", b =>
@@ -358,7 +401,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("AuthorId");
 
-                    b.ToTable("WordCollections", (string)null);
+                    b.ToTable("WordCollections");
                 });
 
             modelBuilder.Entity("AbbContentEditor.Models.Words.WordHistory", b =>
@@ -401,7 +444,7 @@ namespace AbbContentEditor.Migrations
 
                     b.HasIndex("IdentityUserId");
 
-                    b.ToTable("WordHistories", (string)null);
+                    b.ToTable("WordHistories");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
